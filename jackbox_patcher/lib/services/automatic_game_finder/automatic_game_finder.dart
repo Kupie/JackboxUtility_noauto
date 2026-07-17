@@ -13,7 +13,7 @@ class AutomaticGameFinderService {
   /// This function will find games installed on the user's computer and link them to the packs
   static Future<int> findGames(List<UserJackboxPack> packs) async {
     for (UserJackboxPack pack in packs) {
-      if (pack.origin == LauncherType.STEAM || pack.origin == LauncherType.EPIC) {
+      if (!_hasConfiguredDirectory(pack) && (pack.origin == LauncherType.STEAM || pack.origin == LauncherType.EPIC)) {
         pack.origin = null;
         await pack.setOwned(false);
       }
@@ -35,6 +35,14 @@ class AutomaticGameFinderService {
       JULogger().e("[AutomaticGameFinderService] $e");
       rethrow;
     }
+  }
+
+  static bool _hasConfiguredDirectory(UserJackboxPack pack) {
+    return pack.path != null && pack.path!.isNotEmpty;
+  }
+
+  static bool _shouldAutoDetectPack(UserJackboxPack pack) {
+    return pack.origin == null && !_hasConfiguredDirectory(pack);
   }
 
   static Future<int> _findSteamGames(List<UserJackboxPack> packs) async {
@@ -153,7 +161,9 @@ class AutomaticGameFinderService {
       Map<String, List<String>> steamFoldersWithAppId, List<UserJackboxPack> userPacks) async {
     int numberGamesFound = 0;
     for (UserJackboxPack userPack in userPacks) {
-      if (userPack.pack.launchersId != null && userPack.pack.launchersId!.steam != null) {
+      if (_shouldAutoDetectPack(userPack) &&
+          userPack.pack.launchersId != null &&
+          userPack.pack.launchersId!.steam != null) {
         for (var folder in steamFoldersWithAppId.keys) {
           if (await File("$folder" +
                   Platform.pathSeparator +
@@ -224,7 +234,9 @@ class AutomaticGameFinderService {
   static Future<int> _linkEpicAppsWithPacks(List<dynamic> apps, List<UserJackboxPack> packs) async {
     int numberGamesFound = 0;
     for (UserJackboxPack userPack in packs) {
-      if (userPack.pack.launchersId != null && userPack.pack.launchersId!.epic != null) {
+      if (_shouldAutoDetectPack(userPack) &&
+          userPack.pack.launchersId != null &&
+          userPack.pack.launchersId!.epic != null) {
         for (var app in apps) {
           if (app["AppName"] == userPack.pack.launchersId!.epic) {
             numberGamesFound++;
